@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SisaSaver — automatic spare-change sweep to savings</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; background: #0f172a; color: #e2e8f0; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 2.2rem; margin: 0 0 4px; }
+  h1 span { color: #38bdf8; }
+  .tag { color: #94a3b8; margin: 0 0 24px; font-size: 1.05rem; }
+  .tag b { color: #fbbf24; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 16px; }
+  .card .label { font-size: .8rem; color: #94a3b8; text-transform: uppercase; letter-spacing: .05em; }
+  .card .value { font-size: 1.5rem; font-weight: 700; margin-top: 4px; word-break: break-all; }
+  .card .sub { font-size: .85rem; color: #94a3b8; margin-top: 4px; word-break: break-all; }
+  a { color: #38bdf8; }
+  .flow { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 18px; font-family: ui-monospace, monospace; font-size: .9rem; line-height: 1.9; overflow-x: auto; white-space: pre; margin-bottom: 24px; }
+  h2 { font-size: 1.2rem; margin: 28px 0 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #334155; vertical-align: top; }
+  th { color: #94a3b8; font-weight: 600; }
+  .muted { color: #94a3b8; }
+  .pill { display: inline-block; background: #14532d; color: #bbf7d0; border-radius: 999px; padding: 2px 10px; font-size: .8rem; }
+  .warn { background: #451a03; color: #fde68a; }
+  footer { margin-top: 36px; color: #64748b; font-size: .85rem; }
+  input, button { font: inherit; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+  input { background: #0f172a; border: 1px solid #334155; color: #e2e8f0; border-radius: 8px; padding: 8px 10px; flex: 1; min-width: 200px; }
+  button { background: #0284c7; color: #fff; border: 0; border-radius: 8px; padding: 8px 16px; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  #status { font-size: .9rem; color: #94a3b8; min-height: 1.2em; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Sisa<span>Saver</span></h1>
+  <p class="tag">Set how much spending money to keep. Every deposit above it is swept to
+  savings — on-chain, in seconds, no bot. <b>Set it and forget it.</b><br>
+  Reactive Omni Buildathon · Track: Set It and Forget It · Built by
+  <a href="https://github.com/Harwansyah" target="_blank" rel="noopener">Harwansyah</a></p>
+
+  <div id="deploy-note"></div>
+
+  <div class="grid">
+    <div class="card"><div class="label">Total sweeps</div><div class="value" id="total-sweeps">–</div><div class="sub">reactive txs on Lasna</div></div>
+    <div class="card"><div class="label">Total swept</div><div class="value" id="total-swept">–</div><div class="sub">ETH moved to savings</div></div>
+    <div class="card"><div class="label">Vault balance</div><div class="value" id="vault-balance">–</div><div class="sub">pooled ETH on Base Sepolia</div></div>
+    <div class="card"><div class="label">Executor balance</div><div class="value" id="executor-balance">–</div><div class="sub">ETH for callback gas</div></div>
+  </div>
+
+  <div class="flow">deposit (Base Sepolia) ──► react (Lasna) ──► callback (Base Sepolia) ──► savings
+SisaVault ──DepositReceived──► SisaReactive ──sweepCallback──► SisaExecutor ──► your savings</div>
+
+  <h2>Contracts</h2>
+  <table>
+    <tr><th>Contract</th><th>Chain</th><th>Address</th></tr>
+    <tr><td>SisaVault</td><td>Base Sepolia</td><td id="addr-vault">–</td></tr>
+    <tr><td>SisaReactive</td><td>Reactive Lasna</td><td id="addr-reactive">–</td></tr>
+    <tr><td>SisaExecutor</td><td>Base Sepolia</td><td id="addr-executor">–</td></tr>
+  </table>
+
+  <h2>Try it (Base Sepolia testnet)</h2>
+  <p class="muted">Connect a wallet, set your keep amount + savings address, then deposit.
+  Anything above your keep amount is swept automatically.</p>
+  <div class="row"><button id="connect">Connect wallet</button><span id="wallet" class="muted"></span></div>
+  <div class="row">
+    <input id="keep" type="text" placeholder="Keep amount in ETH (e.g. 0.01)">
+    <input id="savings" type="text" placeholder="Savings address (0x…)">
+    <button id="save-config" disabled>Save config</button>
+  </div>
+  <div class="row">
+    <input id="amount" type="text" placeholder="Deposit amount in ETH (e.g. 0.05)">
+    <button id="deposit" disabled>Deposit</button>
+  </div>
+  <p id="status"></p>
+
+  <h2>Recent sweeps</h2>
+  <table>
+    <tr><th>User</th><th>Swept</th><th>Proof</th></tr>
+    <tbody id="sweeps"><tr><td colspan="3" class="muted">Loading…</td></tr></tbody>
+  </table>
+
+  <footer>
+    Source: <a href="https://github.com/Harwansyah/sisa-saver" target="_blank" rel="noopener">github.com/Harwansyah/sisa-saver</a> ·
+    Explorers: <a href="https://base-sepolia.blockscout.com" target="_blank" rel="noopener">Base Sepolia</a> ·
+    <a href="https://lasna.reactscan.net" target="_blank" rel="noopener">Lasna Reactscan</a><br>
+    Testnet only — all funds are valueless test ETH.
+  </footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+<script>
+const BASE_RPC = "https://sepolia.base.org";
+const LASNA_RPC = "https://lasna-rpc.rnk.dev";
+const BASE_SCAN = "https://base-sepolia.blockscout.com/tx/";
+const LASNA_SCAN = "https://lasna.reactscan.net/tx/";
+
+const VAULT_ABI = [
+  "function balanceOf(address) view returns (uint256)",
+  "function keepAmountOf(address) view returns (uint256)",
+  "function savingsOf(address) view returns (address)",
+  "function configure(uint256,address)",
+  "function deposit() payable",
+  "event DepositReceived(address indexed user, uint256 amount, uint256 newBalance, uint256 keepAmount)",
+  "event Released(address indexed user, address indexed savings, uint256 amount)"
+];
+const REACTIVE_ABI = [
+  "function totalSweeps() view returns (uint256)",
+  "function totalSwept() view returns (uint256)",
+  "event SweepRequested(address indexed user, uint256 excess)"
+];
+const EXECUTOR_ABI = [
+  "event Swept(address indexed user, address indexed savings, uint256 requested, uint256 swept)"
+];
+
+const $ = id => document.getElementById(id);
+const fmt = v => v == null ? "–" : (+ethers.formatEther(v)).toFixed(4) + " ETH";
+const short = a => a ? a.slice(0, 6) + "…" + a.slice(-4) : "–";
+const link = (url, text) => `<a href="${url}" target="_blank" rel="noopener">${text}</a>`;
+
+let DEPLOY = null, providerBase, providerLasna, vault, reactive, executor, signer, userAddr;
+
+async function load() {
+  try {
+    const r = await fetch("deployments.json");
+    DEPLOY = await r.json();
+  } catch (e) {
+    $("deploy-note").innerHTML = '<p><span class="pill warn">Not deployed yet</span> <span class="muted">Contracts are being deployed to testnet — check back soon.</span></p>';
+    $("sweeps").innerHTML = '<tr><td colspan="3" class="muted">No sweeps yet.</td></tr>';
+    return;
+  }
+  providerBase = new ethers.JsonRpcProvider(BASE_RPC);
+  providerLasna = new ethers.JsonRpcProvider(LASNA_RPC);
+  vault = new ethers.Contract(DEPLOY.vault_base_sepolia, VAULT_ABI, providerBase);
+  reactive = new ethers.Contract(DEPLOY.reactive_lasna, REACTIVE_ABI, providerLasna);
+  executor = new ethers.Contract(DEPLOY.executor_base_sepolia, EXECUTOR_ABI, providerBase);
+
+  const addrRow = (el, addr, scan) => $(el).innerHTML = link(scan + addr, short(addr));
+  addrRow("addr-vault", DEPLOY.vault_base_sepolia, "https://base-sepolia.blockscout.com/address/");
+  addrRow("addr-reactive", DEPLOY.reactive_lasna, "https://lasna.reactscan.net/address/");
+  addrRow("addr-executor", DEPLOY.executor_base_sepolia, "https://base-sepolia.blockscout.com/address/");
+
+  const [sweeps, swept, vBal, eBal] = await Promise.all([
+    reactive.totalSweeps(), reactive.totalSwept(),
+    providerBase.getBalance(DEPLOY.vault_base_sepolia),
+    providerBase.getBalance(DEPLOY.executor_base_sepolia)
+  ]);
+  $("total-sweeps").textContent = sweeps.toString();
+  $("total-swept").textContent = fmt(swept);
+  $("vault-balance").textContent = fmt(vBal);
+  $("executor-balance").textContent = fmt(eBal);
+
+  const events = await executor.queryFilter(executor.filters.Swept(), -5000);
+  const rows = events.slice(-8).reverse().map(ev => {
+    const [user, savings, requested, sweptAmt] = ev.args;
+    return `<tr><td>${short(user)}</td><td>${fmt(sweptAmt)}</td><td>${link(BASE_SCAN + ev.transactionHash, "callback tx ↗")}</td></tr>`;
+  });
+  $("sweeps").innerHTML = rows.length ? rows.join("") : '<tr><td colspan="3" class="muted">No sweeps yet — be the first to deposit.</td></tr>';
+}
+
+$("connect").onclick = async () => {
+  if (!window.ethereum) { $("status").textContent = "No wallet found. Install MetaMask and switch to Base Sepolia."; return; }
+  try {
+    signer = (await new ethers.BrowserProvider(window.ethereum).getSigner());
+    userAddr = await signer.getAddress();
+    $("wallet").textContent = "Connected: " + short(userAddr);
+    $("save-config").disabled = false;
+    $("deposit").disabled = false;
+    $("status").textContent = "Connected. Set your keep amount + savings, then deposit.";
+  } catch (e) { $("status").textContent = "Connect failed: " + (e.shortMessage || e.message); }
+};
+
+$("save-config").onclick = async () => {
+  try {
+    $("status").textContent = "Saving config…";
+    const tx = await vault.connect(signer).configure(ethers.parseEther($("keep").value), $("savings").value);
+    await tx.wait();
+    $("status").textContent = "Saved ✓ " + link(BASE_SCAN + tx.hash, "view tx ↗");
+  } catch (e) { $("status").textContent = "Failed: " + (e.shortMessage || e.message); }
+};
+
+$("deposit").onclick = async () => {
+  try {
+    $("status").textContent = "Depositing… watch the sweep land in a few seconds.";
+    const tx = await vault.connect(signer).deposit({ value: ethers.parseEther($("amount").value) });
+    await tx.wait();
+    $("status").innerHTML = "Deposited ✓ " + link(BASE_SCAN + tx.hash, "deposit tx ↗") + " — the reactive contract is sweeping the excess now. Refresh in ~10s.";
+  } catch (e) { $("status").textContent = "Failed: " + (e.shortMessage || e.message); }
+};
+
+load();
+</script>
+</body>
+</html>
