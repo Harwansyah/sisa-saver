@@ -20,7 +20,7 @@ contract Configure is Script {
         if (keccak256(bytes(target)) == keccak256(bytes("vault"))) {
             SisaVault(vault).setExecutor(executor);
         } else {
-            SisaReactive(reactive).setExecutor(executor);
+            SisaReactive(payable(reactive)).setExecutor(executor);
         }
         vm.stopBroadcast();
     }

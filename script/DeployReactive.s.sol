@@ -15,7 +15,7 @@ contract DeployReactive is Script {
     function run() external returns (address reactive) {
         address vault = vm.envAddress("VAULT_ADDRESS");
         vm.startBroadcast();
-        SisaReactive r = new SisaReactive{ value: 0.5 ether }(
+        SisaReactive r = new SisaReactive{ value: 0.2 ether }(
             BASE_SEPOLIA,
             vault,
             TOPIC0,

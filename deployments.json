@@ -1,0 +1,8 @@
+{
+  "vault_base_sepolia": "0xa7d2743e8d3602bb8db144f27d214151b419dece",
+  "reactive_lasna": "0xf0546C1F90A30e8F3D9B30DE94a13C4eDD10AA0a",
+  "executor_base_sepolia": "0x93a8066aca3e3eee9cbd4438476748f88f8af83e",
+  "base_sepolia_callback_proxy": "0x476F44b11F5C942c58f4c8E3d0300E5710743585",
+  "lasna_faucet_contract_base_sepolia": "0x2afaFD298b23b62760711756088F75B7409f5967",
+  "deployer": "0x9cd155352291f092F473A98458cD409Ef9D3849A"
+}

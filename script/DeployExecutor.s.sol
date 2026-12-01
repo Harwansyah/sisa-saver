@@ -18,7 +18,7 @@ contract DeployExecutor is Script {
         address reactive = vm.envAddress("REACTIVE_ADDRESS");
         address vault = vm.envAddress("VAULT_ADDRESS");
         vm.startBroadcast();
-        SisaExecutor e = new SisaExecutor{ value: 0.02 ether }(
+        SisaExecutor e = new SisaExecutor{ value: 0.002 ether }(
             IPayable(payable(BASE_SEPOLIA_CALLBACK_PROXY)),
             reactive,
             vault
